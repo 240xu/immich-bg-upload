@@ -178,7 +178,7 @@ jobs:
             tail -5 /tmp/test.log
           else
             echo "::error::单元测试失败，失败用例："
-            grep -E "\[E\]|Some tests failed|Expected:|Actual:" /tmp/test.log | head -80 || true
+            grep -n -A30 "\[E\]" /tmp/test.log | head -160 || true
             echo "---- 末尾 ----"
             tail -40 /tmp/test.log
             exit 1
