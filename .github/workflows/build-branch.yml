@@ -186,10 +186,17 @@ jobs:
           cd immich/mobile
           dart format --set-exit-if-changed $(find lib -name '*.dart' ! -name '*.g.dart' ! -name '*.drift.dart' ! -name '*.gr.dart')
 
-      - name: DCM (upstream gates, local mode without CI license)
+      - name: DCM (upstream gates)
         if: ${{ inputs.strict_checks == 'true' }}
+        env:
+          DCM_CI_KEY: ${{ secrets.DCM_CI_KEY }}
+          DCM_EMAIL: ${{ secrets.DCM_EMAIL }}
         run: |
           set -euo pipefail
+          if [ -z "${DCM_CI_KEY:-}" ] || [ -z "${DCM_EMAIL:-}" ]; then
+            echo "::warning::DCM_CI_KEY/DCM_EMAIL secrets are not configured; skipping DCM (license required in CI)."
+            exit 0
+          fi
           cd "$RUNNER_TEMP"
           curl -fsSL -o dcm.zip "https://github.com/CQLabs/homebrew-dcm/releases/download/1.39.1/dcm-linux-x64-release.zip"
           unzip -o -q dcm.zip -d dcm
@@ -197,11 +204,9 @@ jobs:
           echo "DCM binary: $DCM"
           chmod +x "$DCM"
           cd "$GITHUB_WORKSPACE/immich/mobile"
-          run_dcm() {
-            env -u CI -u GITHUB_ACTIONS -u GITHUB_WORKFLOW -u GITHUB_RUN_ID -u GITHUB_RUN_NUMBER -u GITHUB_ACTION -u GITHUB_EVENT_NAME -u GITHUB_REF -u GITHUB_REF_NAME -u GITHUB_SHA -u GITHUB_REPOSITORY -u RUNNER_OS -u RUNNER_ARCH -u RUNNER_TEMP "$DCM" "$@"
-          }
-          run_dcm analyze lib --fatal-style --fatal-warnings
-          run_dcm check-unused-code lib test integration_test --concise
+          "$DCM" analyze lib --fatal-style --fatal-warnings
+          "$DCM" check-unused-code lib test integration_test --concise
+
       - name: Unit tests
         run: |
           set -euo pipefail
