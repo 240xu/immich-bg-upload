@@ -186,7 +186,7 @@ jobs:
           cd immich/mobile
           dart format --set-exit-if-changed $(find lib -name '*.dart' ! -name '*.g.dart' ! -name '*.drift.dart' ! -name '*.gr.dart')
 
-      - name: DCM (upstream gates)
+      - name: DCM (upstream gates, local mode without CI license)
         if: ${{ inputs.strict_checks == 'true' }}
         run: |
           set -euo pipefail
@@ -197,8 +197,11 @@ jobs:
           echo "DCM binary: $DCM"
           chmod +x "$DCM"
           cd "$GITHUB_WORKSPACE/immich/mobile"
-          "$DCM" analyze lib --fatal-style --fatal-warnings
-          "$DCM" check-unused-code lib test integration_test --concise
+          run_dcm() {
+            env -u CI -u GITHUB_ACTIONS -u GITHUB_WORKFLOW -u GITHUB_RUN_ID -u GITHUB_RUN_NUMBER -u GITHUB_ACTION -u GITHUB_EVENT_NAME -u GITHUB_REF -u GITHUB_REF_NAME -u GITHUB_SHA -u GITHUB_REPOSITORY -u RUNNER_OS -u RUNNER_ARCH -u RUNNER_TEMP "$DCM" "$@"
+          }
+          run_dcm analyze lib --fatal-style --fatal-warnings
+          run_dcm check-unused-code lib test integration_test --concise
       - name: Unit tests
         run: |
           set -euo pipefail
