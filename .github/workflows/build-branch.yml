@@ -18,6 +18,10 @@ on:
         description: 'Flutter 版本 (留空=从 pubspec 的 environment.flutter 读取)'
         required: false
         default: ''
+      strict_checks:
+        description: '额外运行上游严格门禁（dart analyze --fatal-infos / dart format / DCM）'
+        required: false
+        default: 'false'
 
 env:
   PR_NUMBER: '999'
@@ -168,6 +172,33 @@ jobs:
           # 只把 error 当失败：上游本身带有一些 info/warning，不该挡住出包
           flutter analyze --no-fatal-warnings --no-fatal-infos 2>&1 | tail -40
 
+      - name: Strict analyze (dart analyze --fatal-infos)
+        if: ${{ inputs.strict_checks == 'true' }}
+        run: |
+          set -euo pipefail
+          cd immich/mobile
+          dart analyze --fatal-infos
+
+      - name: Strict format (dart format lib)
+        if: ${{ inputs.strict_checks == 'true' }}
+        run: |
+          set -euo pipefail
+          cd immich/mobile
+          dart format --set-exit-if-changed $(find lib -name '*.dart' ! -name '*.g.dart' ! -name '*.drift.dart' ! -name '*.gr.dart')
+
+      - name: DCM (upstream gates)
+        if: ${{ inputs.strict_checks == 'true' }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o dcm.zip "https://github.com/CQLabs/homebrew-dcm/releases/download/1.39.1/dcm-linux-x64-release.zip"
+          unzip -o -q dcm.zip -d dcm
+          DCM=$(find "$RUNNER_TEMP/dcm" -type f -name dcm | head -1)
+          echo "DCM binary: $DCM"
+          chmod +x "$DCM"
+          cd "$GITHUB_WORKSPACE/immich/mobile"
+          "$DCM" analyze lib --fatal-style --fatal-warnings
+          "$DCM" check-unused-code lib test integration_test --concise
       - name: Unit tests
         run: |
           set -euo pipefail
